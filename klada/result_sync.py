@@ -3,7 +3,7 @@ import re
 from django.db import transaction
 
 from .event_rules import is_excluded_oris_event_data
-from .models import Category, KladaAward, Player, Result
+from .models import Category, CompetitionEntry, KladaAward, Player, Result
 from .oris_client import get_event_results
 
 
@@ -29,7 +29,7 @@ def is_excluded_event(event):
 
 
 def category_has_klada_opportunity(started_player_count):
-    """Whether a category has enough active tracked starters for a Kláda."""
+    """Whether a category has enough competition-member starters for a Kláda."""
     return started_player_count >= MIN_ACTIVE_STARTERS_FOR_KLADA
 
 
@@ -117,11 +117,20 @@ def recalculate_event_awards(event):
         deleted = KladaAward.objects.filter(category__event=event).delete()[0]
         return {"awards_created": created, "awards_deleted": deleted}
 
+    competition_player_ids = set()
+    if event.event_date is not None:
+        competition_player_ids = set(
+            CompetitionEntry.objects.filter(
+                year=event.event_date.year,
+                in_competition=True,
+            ).values_list("player_id", flat=True)
+        )
+
     for category in event.categories.all():
         started = [
             result
-            for result in category.results.select_related("player")
-            if result.player.is_active and result.started is True
+            for result in category.results.all()
+            if result.player_id in competition_player_ids and result.started is True
         ]
         expected = set()
 

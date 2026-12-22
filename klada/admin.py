@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from .forms import OrisSyncRequestForm
 from .models import (
     Category,
+    CompetitionEntry,
     CompetitionSettings,
     Event,
     KladaAward,
@@ -22,10 +23,20 @@ from .oris_jobs import (
 from .result_sync import recalculate_event_awards
 
 
+class CompetitionEntryInline(admin.TabularInline):
+    model = CompetitionEntry
+    extra = 0
+    fields = ("year", "in_competition")
+    ordering = ("-year",)
+    verbose_name = "roční účast v soutěži"
+    verbose_name_plural = "Zařazení do soutěže podle roku"
+
+
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
     change_form_template = "admin/klada/player/change_form.html"
     change_list_template = "admin/klada/player/change_list.html"
+    inlines = (CompetitionEntryInline,)
 
     class Media:
         js = ("klada/player_oris_lookup.js",)
@@ -36,9 +47,7 @@ class PlayerAdmin(admin.ModelAdmin):
         "first_name",
         "nickname",
         "oris_id",
-        "is_active",
     )
-    list_filter = ("is_active",)
     search_fields = (
         "registration_number",
         "oris_id",
@@ -68,6 +77,42 @@ class PlayerAdmin(admin.ModelAdmin):
         context = extra_context or {}
         context["oris_lookup_url"] = reverse("admin:klada_player_oris_lookup")
         return super().changeform_view(request, object_id, form_url, context)
+
+    def save_related(self, request, form, formsets, change):
+        player = form.instance
+        before = dict(
+            CompetitionEntry.objects.filter(player=player).values_list(
+                "year", "in_competition"
+            )
+        )
+        super().save_related(request, form, formsets, change)
+        after = dict(
+            CompetitionEntry.objects.filter(player=player).values_list(
+                "year", "in_competition"
+            )
+        )
+        changed_years = {
+            year
+            for year in before.keys() | after.keys()
+            if before.get(year) != after.get(year)
+        }
+        if not changed_years:
+            return
+
+        affected_events = Event.objects.filter(
+            event_date__year__in=changed_years,
+            categories__results__player=player,
+        ).distinct()
+        recalculated_events = 0
+        for event in affected_events:
+            recalculate_event_awards(event)
+            recalculated_events += 1
+        if recalculated_events:
+            messages.success(
+                request,
+                f"Zařazení do soutěže uloženo. Přepočítány klády "
+                f"v {recalculated_events} závodech.",
+            )
 
 
 @admin.register(Event)
@@ -189,8 +234,8 @@ class KladaAwardAdmin(admin.ModelAdmin):
 
 @admin.register(CompetitionSettings)
 class CompetitionSettingsAdmin(admin.ModelAdmin):
-    list_display = ("start_year", "updated_at")
-    fields = ("start_year", "updated_at")
+    list_display = ("start_year", "minimum_races_per_year", "updated_at")
+    fields = ("start_year", "minimum_races_per_year", "updated_at")
     readonly_fields = ("updated_at",)
 
     def has_add_permission(self, request):

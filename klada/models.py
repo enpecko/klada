@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -13,7 +14,6 @@ class Player(models.Model):
     first_name = models.CharField("jméno", max_length=100, blank=True)
     last_name = models.CharField("příjmení", max_length=100, blank=True)
     nickname = models.CharField("přezdívka", max_length=50, blank=True)
-    is_active = models.BooleanField("aktivní", default=True)
     created_at = models.DateTimeField("vytvořeno", auto_now_add=True)
     updated_at = models.DateTimeField("upraveno", auto_now=True)
 
@@ -53,6 +53,31 @@ class Event(models.Model):
 
     def __str__(self):
         return f"{self.event_date}: {self.name}" if self.event_date else self.name
+
+
+class CompetitionEntry(models.Model):
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.CASCADE,
+        related_name="competition_entries",
+        verbose_name="kládič",
+    )
+    year = models.PositiveSmallIntegerField("soutěžní rok")
+    in_competition = models.BooleanField("zařazen do soutěže", default=True)
+
+    class Meta:
+        ordering = ["-year", "player__last_name", "player__first_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "year"], name="unique_player_competition_year"
+            )
+        ]
+        verbose_name = "účast v soutěži"
+        verbose_name_plural = "účasti v soutěži"
+
+    def __str__(self):
+        state = "v soutěži" if self.in_competition else "mimo soutěž"
+        return f"{self.player} – {self.year} ({state})"
 
 
 class Category(models.Model):
@@ -153,6 +178,15 @@ class CompetitionSettings(models.Model):
         help_text=(
             "Výsledky z dřívějších let se nezapočítají do pořadí ani statistik. "
             "Změna roku nemění uložené výsledky ani klády."
+        ),
+    )
+    minimum_races_per_year = models.PositiveSmallIntegerField(
+        "minimum závodů pro pořadí",
+        default=5,
+        validators=[MinValueValidator(1)],
+        help_text=(
+            "Počítají se nastoupené závody v kategoriích s alespoň třemi "
+            "účastníky soutěže. Toto minimum ovlivňuje pouze roční pořadí."
         ),
     )
     updated_at = models.DateTimeField("upraveno", auto_now=True)

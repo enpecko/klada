@@ -5,6 +5,8 @@ competition standings from race results in [ORIS](https://oris.ceskyorientak.cz/
 Only players entered in the application are tracked; the app does not import
 every ORIS participant.
 
+For step-by-step instructions for administrators, see the [Czech admin guide](docs/admin-guide-cs.md).
+
 ## Technology
 
 | Area | Technology |
@@ -101,11 +103,15 @@ docker compose exec web python manage.py migrate
 1. Sign in to `/admin/` and add the people who should be tracked under
    **Kládiči**. Entering a registration number looks up the person's details in
    ORIS; you can review or edit the returned details before saving.
-2. Open **Synchronizace ORIS** in the administration and start a sync for the
+2. In a player's edit page, add a **Zařazení do soutěže podle roku** row for
+   each season in which they compete. A player with no entry for a year is not
+   included in that year's calculations. Existing active players are migrated
+   into the stored competition years and the current year.
+3. Open **Synchronizace ORIS** in the administration and start a sync for the
    required date range. The job imports eligible event details, downloads
    results for tracked players, and recalculates klády. Its page shows progress,
    totals, and errors.
-3. Use the public standings page to select a competition year and review the
+4. Use the public standings page to select a competition year and review the
    results.
 
 The import is limited to individual foot orienteering (OB). Team events,
@@ -134,10 +140,17 @@ current year and earlier years with eligible results. The current year is
 marked as in progress. Rankings, kláda counts, race counts, and their detail
 pages all follow the selected year.
 
-The competition start year is managed in **Nastavení soutěže** in the
-administration. It is initially set to 2025. Results before the configured year
-remain in the database but do not count toward standings, statistics, or the
-year picker.
+The competition start year and minimum race count are managed in
+**Nastavení soutěže** in the administration. The start year is initially 2025;
+the minimum is initially five starts in eligible categories. Players below the
+minimum appear separately without a rank or Index. The minimum affects annual
+ranking qualification only: every player entered for that year still counts
+toward the three starters needed for a race-day kláda.
+
+Results for players outside a season's competition entry remain stored. Changing
+a player's season entry recalculates klády for that year from stored results,
+including any changes to category eligibility; no ORIS download is needed for
+that recalculation.
 
 ## Optional command-line imports
 
