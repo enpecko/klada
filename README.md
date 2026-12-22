@@ -20,8 +20,32 @@ si vytvoř administrátorský účet příkazem:
 docker compose exec web python manage.py createsuperuser
 ```
 
-Databáze PostgreSQL běží pouze v Dockeru a její data zůstávají v pojmenovaném
-svazku Compose.
+Databáze PostgreSQL a Redis běží v Dockeru a data obou služeb zůstávají v
+pojmenovaných svazcích Compose. Služby `worker` a `beat` zajišťují úlohy na
+pozadí a denní plán.
+
+## Automatická a ruční synchronizace ORIS
+
+Každý den ve 2:00 (čas Europe/Prague) se automaticky načtou závody od 30 dní
+zpět do 30 dní dopředu. Výsledky budoucích závodů se nestahují. Rozsah lze změnit
+proměnnými `ORIS_AUTO_SYNC_PAST_DAYS` a `ORIS_AUTO_SYNC_FUTURE_DAYS` v `.env`.
+
+Ruční synchronizaci spustíš v Django administraci v části **Synchronizace ORIS**.
+Zadej období a zařaď úlohu do fronty. Přehled ukazuje stav, průběh, souhrn změn
+a případné chyby. Současně může běžet jen jedna ORIS synchronizace.
+
+Po změně kódu nebo závislostí znovu sestav služby a aplikuj databázové migrace:
+
+```powershell
+docker compose up --build -d
+docker compose exec web python manage.py migrate
+```
+
+Výpis běhu pracovníka a plánovače zobrazíš takto:
+
+```powershell
+docker compose logs -f worker beat
+```
 
 ## Import závodů z ORISu
 

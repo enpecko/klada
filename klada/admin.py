@@ -1,8 +1,16 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db.models import Prefetch
 from django.urls import path, reverse
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
 
-from .models import Category, Event, KladaAward, Player, Result
+from .forms import OrisSyncRequestForm
+from .models import Category, Event, KladaAward, OrisSyncJob, Player, Result
+from .oris_jobs import (
+    ActiveOrisSyncJobError,
+    OrisJobDispatchError,
+    enqueue_oris_sync_job,
+)
 from .result_sync import recalculate_event_awards
 
 
@@ -169,3 +177,126 @@ class KladaAwardAdmin(admin.ModelAdmin):
     list_display = ("player", "category", "reason", "created_at")
     list_filter = ("reason", "category__event__event_date")
     search_fields = ("player__registration_number", "player__last_name", "category__name")
+
+
+@admin.register(OrisSyncJob)
+class OrisSyncJobAdmin(admin.ModelAdmin):
+    change_list_template = "admin/klada/orissyncjob/change_list.html"
+    list_display = (
+        "status",
+        "source",
+        "date_from",
+        "date_to",
+        "created_at",
+        "requested_by",
+        "progress_message",
+        "summary",
+    )
+    list_filter = ("status", "source")
+    ordering = ("-created_at",)
+    readonly_fields = (
+        "source",
+        "scheduled_for",
+        "date_from",
+        "date_to",
+        "status",
+        "requested_by",
+        "celery_task_id",
+        "progress_message",
+        "counters",
+        "error_summary",
+        "created_at",
+        "started_at",
+        "finished_at",
+    )
+    fieldsets = (
+        (None, {"fields": ("status", "source", "date_from", "date_to")}),
+        (
+            "Průběh",
+            {
+                "fields": (
+                    "progress_message",
+                    "counters",
+                    "error_summary",
+                    "requested_by",
+                    "celery_task_id",
+                )
+            },
+        ),
+        ("Časy", {"fields": ("created_at", "started_at", "finished_at")}),
+    )
+
+    def get_urls(self):
+        custom_urls = [
+            path(
+                "run-sync/",
+                self.admin_site.admin_view(self.run_sync_view),
+                name="klada_orissyncjob_run",
+            )
+        ]
+        return custom_urls + super().get_urls()
+
+    def run_sync_view(self, request):
+        form = OrisSyncRequestForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            try:
+                job = enqueue_oris_sync_job(
+                    form.cleaned_data["date_from"],
+                    form.cleaned_data["date_to"],
+                    source=OrisSyncJob.Source.MANUAL,
+                    requested_by=request.user,
+                )
+            except ActiveOrisSyncJobError as exc:
+                messages.warning(
+                    request,
+                    f"Synchronizace {exc.job.pk} už je {exc.job.get_status_display().lower()}.",
+                )
+                return redirect("admin:klada_orissyncjob_changelist")
+            except OrisJobDispatchError:
+                messages.error(
+                    request,
+                    "Úlohu se nepodařilo zařadit do fronty. Podrobnosti jsou v přehledu synchronizací.",
+                )
+                return redirect("admin:klada_orissyncjob_changelist")
+
+            messages.success(
+                request,
+                "Synchronizace byla zařazena do fronty. Její průběh uvidíte v přehledu.",
+            )
+            return redirect("admin:klada_orissyncjob_changelist")
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Spustit synchronizaci ORIS",
+            "form": form,
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(
+            request,
+            "admin/klada/orissyncjob/run_sync.html",
+            context,
+        )
+
+    @admin.display(description="Souhrn")
+    def summary(self, obj):
+        imported = obj.counters.get("event_import", {})
+        synced = obj.counters.get("result_sync", {})
+        return (
+            f"závody +{imported.get('events_created', 0)}, "
+            f"výsledky +{synced.get('results_created', 0)} / "
+            f"~{synced.get('results_updated', 0)}, "
+            f"klády +{synced.get('awards_created', 0)} / "
+            f"-{synced.get('awards_deleted', 0)}"
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_staff
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff and request.method in {"GET", "HEAD", "OPTIONS"}
