@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class Player(models.Model):
@@ -141,3 +143,59 @@ class KladaAward(models.Model):
 
     def __str__(self):
         return f"{self.player} – {self.get_reason_display()} ({self.category})"
+
+
+class OrisSyncJob(models.Model):
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Ruční"
+        SCHEDULED = "scheduled", "Automatická"
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Ve frontě"
+        RUNNING = "running", "Probíhá"
+        SUCCEEDED = "succeeded", "Dokončeno"
+        PARTIAL = "partial", "Dokončeno s chybami"
+        FAILED = "failed", "Selhalo"
+
+    source = models.CharField("spuštění", max_length=12, choices=Source.choices)
+    scheduled_for = models.DateField(
+        "plánovaný den", null=True, blank=True, unique=True
+    )
+    date_from = models.DateField("od data")
+    date_to = models.DateField("do data")
+    status = models.CharField(
+        "stav", max_length=12, choices=Status.choices, default=Status.QUEUED
+    )
+    active_scope = models.CharField(
+        max_length=24, default="oris-ingestion", editable=False
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="spustil",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="oris_sync_jobs",
+    )
+    celery_task_id = models.CharField("ID úlohy", max_length=100, blank=True)
+    progress_message = models.CharField("průběh", max_length=250, blank=True)
+    counters = models.JSONField("souhrn", default=dict, blank=True)
+    error_summary = models.TextField("chyby", blank=True)
+    created_at = models.DateTimeField("vytvořeno", auto_now_add=True)
+    started_at = models.DateTimeField("zahájeno", null=True, blank=True)
+    finished_at = models.DateTimeField("dokončeno", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["active_scope"],
+                condition=Q(status__in=["queued", "running"]),
+                name="one_active_oris_sync_job",
+            )
+        ]
+        verbose_name = "synchronizace ORIS"
+        verbose_name_plural = "synchronizace ORIS"
+
+    def __str__(self):
+        return f"{self.date_from}–{self.date_to} ({self.get_status_display()})"

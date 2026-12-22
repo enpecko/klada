@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from django.db.models import Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Category, Event, KladaAward, Player, Result
@@ -33,11 +34,11 @@ def _format_elapsed_seconds(seconds):
     return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
-def _eligible_started_results():
-    results = list(
-        Result.objects.filter(player__is_active=True, started=True)
-        .select_related("category__event")
-    )
+def _eligible_started_results(year=None):
+    result_query = Result.objects.filter(player__is_active=True, started=True)
+    if year is not None:
+        result_query = result_query.filter(category__event__event_date__year=year)
+    results = list(result_query.select_related("category__event"))
     category_starters = Counter()
     for result in results:
         if not is_excluded_event(result.category.event):
@@ -54,7 +55,30 @@ def _eligible_started_results():
     return eligible_results, eligible_category_ids
 
 
+def _available_competition_years():
+    current_year = timezone.localdate().year
+    eligible_results, _ = _eligible_started_results()
+    scored_years = {
+        result.category.event.event_date.year
+        for result in eligible_results
+        if result.category.event.event_date is not None
+    }
+    return sorted(scored_years | {current_year}, reverse=True)
+
+
+def _selected_competition_year(request, available_years):
+    current_year = timezone.localdate().year
+    raw_year = request.GET.get("year", "")
+    try:
+        requested_year = int(raw_year)
+    except (TypeError, ValueError):
+        return current_year
+    return requested_year if requested_year in available_years else current_year
+
+
 def leaderboard(request):
+    available_years = _available_competition_years()
+    selected_year = _selected_competition_year(request, available_years)
     players = list(Player.objects.filter(is_active=True))
     stats = {
         player.pk: {
@@ -67,7 +91,7 @@ def leaderboard(request):
         for player in players
     }
 
-    eligible_results, eligible_category_ids = _eligible_started_results()
+    eligible_results, eligible_category_ids = _eligible_started_results(selected_year)
     for result in eligible_results:
         stats[result.player_id]["race_event_ids"].add(result.category.event_id)
 
@@ -128,17 +152,28 @@ def leaderboard(request):
     return render(
         request,
         "klada/leaderboard.html",
-        {"leaderboard": [*ranked, *without_starts]},
+        {
+            "leaderboard": [*ranked, *without_starts],
+            "available_years": available_years,
+            "selected_year": selected_year,
+            "current_year": timezone.localdate().year,
+        },
     )
 
 
 def player_awards(request, player_id):
+    available_years = _available_competition_years()
+    selected_year = _selected_competition_year(request, available_years)
     player = get_object_or_404(Player, pk=player_id)
+    _, eligible_category_ids = _eligible_started_results(selected_year)
     all_awards = KladaAward.objects.filter(player=player).select_related(
         "category__event"
     )
     awards = [
-        award for award in all_awards if not is_excluded_event(award.category.event)
+        award
+        for award in all_awards
+        if award.category_id in eligible_category_ids
+        and not is_excluded_event(award.category.event)
     ]
     awards.sort(
         key=lambda award: (
@@ -153,7 +188,11 @@ def player_awards(request, player_id):
     return render(
         request,
         "klada/player_awards.html",
-        {"player": player, "awards": awards},
+        {
+            "player": player,
+            "awards": awards,
+            "selected_year": selected_year,
+        },
     )
 
 
@@ -193,13 +232,21 @@ def event_detail(request, event_id):
     return render(
         request,
         "klada/event_detail.html",
-        {"event": event, "category_rows": category_rows},
+        {
+            "event": event,
+            "category_rows": category_rows,
+            "selected_year": _selected_competition_year(
+                request, _available_competition_years()
+            ),
+        },
     )
 
 
 def player_races(request, player_id):
+    available_years = _available_competition_years()
+    selected_year = _selected_competition_year(request, available_years)
     player = get_object_or_404(Player, pk=player_id)
-    eligible_results, _ = _eligible_started_results()
+    eligible_results, _ = _eligible_started_results(selected_year)
     player_category_ids = {
         result.category_id
         for result in eligible_results
@@ -243,7 +290,11 @@ def player_races(request, player_id):
     return render(
         request,
         "klada/player_races.html",
-        {"player": player, "races": list(races_by_event.values())},
+        {
+            "player": player,
+            "races": list(races_by_event.values()),
+            "selected_year": selected_year,
+        },
     )
 
 

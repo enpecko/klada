@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY", "local-development-only-change-before-deploy"
@@ -65,3 +67,21 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/0")
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BEAT_SCHEDULE = {
+    "weekly-oris-ingestion": {
+        "task": "klada.enqueue_weekly_oris_sync",
+        "schedule": crontab(hour=2, minute=0, day_of_week="monday"),
+    }
+}
+ORIS_AUTO_SYNC_PAST_DAYS = int(os.environ.get("ORIS_AUTO_SYNC_PAST_DAYS", "10"))
+ORIS_AUTO_SYNC_FUTURE_DAYS = int(
+    os.environ.get("ORIS_AUTO_SYNC_FUTURE_DAYS", "7")
+)

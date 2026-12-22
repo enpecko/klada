@@ -9,11 +9,11 @@
 </head>
 <body>
   <main class="page-shell">
-    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <a class="back-link" href="{% url 'leaderboard' %}?year={{ selected_year }}">← Zpět na pořadí {{ selected_year }}</a>
     <header class="page-header detail-header">
       <div class="brand-mark" aria-hidden="true">K</div>
       <div>
-        <p class="eyebrow">Přehled klád</p>
+        <p class="eyebrow">Přehled klád · {{ selected_year }}</p>
         <h1>
           {% if player.nickname %}
             {{ player.nickname }}
@@ -43,7 +43,7 @@
               <tr>
                 <td class="date-cell">{{ award.category.event.event_date|date:"j. n. Y"|default:"—" }}</td>
                 <th scope="row" class="award-event-cell">
-                  <a class="event-link" href="{% url 'event_detail' event_id=award.category.event_id %}">{{ award.category.event.name }}</a>
+                  <a class="event-link" href="{% url 'event_detail' event_id=award.category.event_id %}?year={{ selected_year }}">{{ award.category.event.name }}</a>
                 </th>
                 <td>{{ award.category.name }}</td>
                 <td><span class="award-reason">{{ award.get_reason_display }}</span></td>

@@ -9,11 +9,11 @@
 </head>
 <body>
   <main class="page-shell">
-    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <a class="back-link" href="{% url 'leaderboard' %}?year={{ selected_year }}">← Zpět na pořadí {{ selected_year }}</a>
     <header class="page-header detail-header">
       <div class="brand-mark" aria-hidden="true">K</div>
       <div>
-        <p class="eyebrow">Závody započítané do indexu</p>
+        <p class="eyebrow">Závody započítané do indexu · {{ selected_year }}</p>
         <h1>
           {% if player.nickname %}
             {{ player.nickname }}
@@ -32,7 +32,7 @@
         <header class="race-heading">
           <div>
             <p class="race-date">{{ race.event.event_date|date:"j. n. Y"|default:"—" }}</p>
-            <h2><a class="event-link" href="{% url 'event_detail' event_id=race.event.pk %}">{{ race.event.name }}</a></h2>
+            <h2><a class="event-link" href="{% url 'event_detail' event_id=race.event.pk %}?year={{ selected_year }}">{{ race.event.name }}</a></h2>
           </div>
           {% if race.event.discipline_name %}<span class="event-discipline">{{ race.event.discipline_name }}</span>{% endif %}
         </header>

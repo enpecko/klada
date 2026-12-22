@@ -72,6 +72,32 @@ h1 {
   box-shadow: 0 16px 42px #203b2810;
 }
 
+.year-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: #31523b;
+  font-size: 14px;
+  font-weight: 700;
+}
+.year-picker select, .year-picker button {
+  min-height: 40px;
+  border: 1px solid #cbd9cc;
+  border-radius: 9px;
+  background: #fff;
+  color: #203329;
+  font: inherit;
+}
+.year-picker select { padding: 0 34px 0 11px; }
+.year-picker button {
+  padding: 0 14px;
+  background: #1d5b3e;
+  color: #fff;
+  cursor: pointer;
+}
+.year-picker button:hover, .year-picker button:focus-visible { background: #27814f; }
+
 .table-scroll { overflow-x: auto; }
 
 table {
@@ -159,6 +185,7 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 700px) {
   .page-shell { width: min(100% - 24px, 1120px); padding: 36px 0 48px; }
   .page-header { gap: 14px; margin-bottom: 22px; }
+  .year-picker { flex-wrap: wrap; }
   .brand-mark { width: 48px; height: 48px; flex-basis: 48px; border-radius: 15px; font-size: 25px; }
   .intro { font-size: 14px; }
   th, td { padding: 14px 13px; }

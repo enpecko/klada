@@ -7,6 +7,9 @@ services:
       DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
       DATABASE_URL: postgres://klada:klada@db:5432/klada
+      CELERY_BROKER_URL: redis://redis:6379/0
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
     ports:
       - "8000:8000"
     volumes:
@@ -14,6 +17,61 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: celery -A config worker --loglevel=INFO --concurrency=1
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-change-before-deploy}
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      DATABASE_URL: postgres://klada:klada@db:5432/klada
+      CELERY_BROKER_URL: redis://redis:6379/0
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
+    volumes:
+      - .:/app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    build: .
+    command: celery -A config beat --loglevel=INFO --schedule=/var/lib/celery/celerybeat-schedule
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-change-before-deploy}
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      DATABASE_URL: postgres://klada:klada@db:5432/klada
+      CELERY_BROKER_URL: redis://redis:6379/0
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
+    volumes:
+      - .:/app
+      - celery_beat_data:/var/lib/celery
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   db:
     image: postgres:17-alpine
@@ -33,3 +91,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
+  celery_beat_data:
