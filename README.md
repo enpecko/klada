@@ -22,7 +22,12 @@ docker compose exec web python manage.py createsuperuser
 
 Databáze PostgreSQL a Redis běží v Dockeru a data obou služeb zůstávají v
 pojmenovaných svazcích Compose. Služby `worker` a `beat` zajišťují úlohy na
-pozadí a denní plán.
+pozadí a týdenní plán.
+
+Veřejné pořadí zobrazuje vždy jeden soutěžní rok. Výběr obsahuje aktuální rok
+(označený jako probíhající) a starší roky, pro které jsou v aplikaci uložené
+započítané výsledky. Počty klád a závodů i jejich detailní přehledy odpovídají
+vybranému roku.
 
 ## Automatická a ruční synchronizace ORIS
 

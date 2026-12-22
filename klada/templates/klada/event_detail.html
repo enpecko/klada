@@ -9,7 +9,7 @@
 </head>
 <body>
   <main class="page-shell">
-    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <a class="back-link" href="{% url 'leaderboard' %}?year={{ selected_year }}">← Zpět na pořadí {{ selected_year }}</a>
     <header class="page-header detail-header">
       <div class="brand-mark" aria-hidden="true">K</div>
       <div>

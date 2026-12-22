@@ -14,9 +14,21 @@
       <div>
         <p class="eyebrow">Kláda · průběžné pořadí</p>
         <h1>Pořadí kládičů</h1>
-        <p class="intro">Rozhoduje Index Kládiče. Čím nižší, tím lépe.</p>
+        <p class="intro">Soutěžní rok {{ selected_year }} · rozhoduje Index Kládiče. Čím nižší, tím lépe.</p>
       </div>
     </header>
+
+    <form class="year-picker" method="get">
+      <label for="competition-year">Soutěžní rok</label>
+      <select id="competition-year" name="year">
+        {% for year in available_years %}
+          <option value="{{ year }}"{% if year == selected_year %} selected{% endif %}>
+            {{ year }}{% if year == current_year %} (probíhá){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit">Zobrazit</button>
+    </form>
 
     <section class="leaderboard-card" aria-label="Pořadí kládičů podle Indexu Kládiče">
       <div class="table-scroll">
@@ -59,10 +71,10 @@
                 </th>
                 <td class="numeric index-value">{{ row.index_display }}</td>
                 <td class="numeric">
-                  <a class="award-count-link" href="{% url 'player_awards' row.player.pk %}" aria-label="Zobrazit všechny klády hráče {{ row.player.nickname|default:row.player.last_name }}">{{ row.kladas }}</a>
+                  <a class="award-count-link" href="{% url 'player_awards' row.player.pk %}?year={{ selected_year }}" aria-label="Zobrazit klády hráče {{ row.player.nickname|default:row.player.last_name }} za rok {{ selected_year }}">{{ row.kladas }}</a>
                 </td>
                 <td class="numeric">
-                  <a class="award-count-link" href="{% url 'player_races' row.player.pk %}" aria-label="Zobrazit výsledky závodů započítaných do indexu hráče {{ row.player.nickname|default:row.player.last_name }}">{{ row.races }}</a>
+                  <a class="award-count-link" href="{% url 'player_races' row.player.pk %}?year={{ selected_year }}" aria-label="Zobrazit výsledky závodů započítaných do indexu hráče {{ row.player.nickname|default:row.player.last_name }} za rok {{ selected_year }}">{{ row.races }}</a>
                 </td>
                 <td class="numeric">{{ row.disqualified_kladas }}</td>
               </tr>
