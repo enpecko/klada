@@ -1,5 +1,5 @@
 # klada
-Aplikace pro sledování klád ve hře Kláda podle výsledků ORIS.
+Automatizace klady podle výsledků ORIS.
 
 ## Lokální spuštění
 
