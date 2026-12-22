@@ -1,0 +1,58 @@
+{% load static %}
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ event.name }} | Kláda</title>
+  <link rel="stylesheet" href="{% static 'klada/leaderboard.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <header class="page-header detail-header">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div>
+        <p class="eyebrow">Výsledky závodu</p>
+        <h1>{{ event.name }}</h1>
+        <p class="intro">
+          {% if event.event_date %}{{ event.event_date|date:"j. n. Y" }}{% endif %}
+          {% if event.discipline_name %}<span class="event-discipline">{{ event.discipline_name }}</span>{% endif %}
+        </p>
+      </div>
+    </header>
+
+    {% for category_row in category_rows %}
+      <section class="leaderboard-card category-card" aria-label="Kategorie {{ category_row.category.name }}">
+        <h2 class="category-heading">{{ category_row.category.name }}</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Pořadí</th>
+                <th scope="col">Kladič</th>
+                <th scope="col" class="numeric">Čas / stav</th>
+                <th scope="col" class="numeric">Nastoupil</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for result in category_row.results %}
+                <tr>
+                  <td>{% if result.place %}{{ result.place }}{% else %}—{% endif %}</td>
+                  <th scope="row" class="player-cell">{{ result.player }}</th>
+                  <td class="numeric">{{ result.time }}</td>
+                  <td class="numeric">{{ result.started }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% empty %}
+      <section class="leaderboard-card">
+        <p class="empty-state">V tomto závodě zatím nejsou uložené výsledky kladičů.</p>
+      </section>
+    {% endfor %}
+  </main>
+</body>
+</html>

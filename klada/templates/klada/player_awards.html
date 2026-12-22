@@ -1,0 +1,62 @@
+{% load static %}
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Klády kladiče | Kláda</title>
+  <link rel="stylesheet" href="{% static 'klada/leaderboard.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <header class="page-header detail-header">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div>
+        <p class="eyebrow">Přehled klád</p>
+        <h1>
+          {% if player.nickname %}
+            {{ player.nickname }}
+          {% elif player.first_name or player.last_name %}
+            {{ player.first_name }} {{ player.last_name }}
+          {% else %}
+            {{ player.registration_number }}
+          {% endif %}
+        </h1>
+        <p class="intro">Celkem klád: <strong>{{ awards|length }}</strong></p>
+      </div>
+    </header>
+
+    <section class="leaderboard-card" aria-label="Seznam klád kladiče">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Datum</th>
+              <th scope="col">Závod</th>
+              <th scope="col">Kategorie</th>
+              <th scope="col">Důvod</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for award in awards %}
+              <tr>
+                <td class="date-cell">{{ award.category.event.event_date|date:"j. n. Y"|default:"—" }}</td>
+                <th scope="row" class="award-event-cell">
+                  <a class="event-link" href="{% url 'event_detail' event_id=award.category.event_id %}">{{ award.category.event.name }}</a>
+                </th>
+                <td>{{ award.category.name }}</td>
+                <td><span class="award-reason">{{ award.get_reason_display }}</span></td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4" class="empty-state">Kladič zatím nemá žádnou kládu.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

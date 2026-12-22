@@ -1,0 +1,75 @@
+{% load static %}
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Započítané závody | Kláda</title>
+  <link rel="stylesheet" href="{% static 'klada/leaderboard.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <a class="back-link" href="{% url 'leaderboard' %}">← Zpět na pořadí</a>
+    <header class="page-header detail-header">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div>
+        <p class="eyebrow">Závody započítané do indexu</p>
+        <h1>
+          {% if player.nickname %}
+            {{ player.nickname }}
+          {% elif player.first_name or player.last_name %}
+            {{ player.first_name }} {{ player.last_name }}
+          {% else %}
+            {{ player.registration_number }}
+          {% endif %}
+        </h1>
+        <p class="intro">Celkem závodů: <strong>{{ races|length }}</strong></p>
+      </div>
+    </header>
+
+    {% for race in races %}
+      <section class="leaderboard-card race-card">
+        <header class="race-heading">
+          <div>
+            <p class="race-date">{{ race.event.event_date|date:"j. n. Y"|default:"—" }}</p>
+            <h2><a class="event-link" href="{% url 'event_detail' event_id=race.event.pk %}">{{ race.event.name }}</a></h2>
+          </div>
+          {% if race.event.discipline_name %}<span class="event-discipline">{{ race.event.discipline_name }}</span>{% endif %}
+        </header>
+
+        {% for category_row in race.categories %}
+          <div class="race-category">
+            <h3>{{ category_row.category.name }}</h3>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Pořadí</th>
+                    <th scope="col">Kladič</th>
+                    <th scope="col" class="numeric">Čas / stav</th>
+                    <th scope="col" class="numeric">Nastoupil</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for result in category_row.results %}
+                    <tr>
+                      <td>{% if result.place %}{{ result.place }}{% else %}—{% endif %}</td>
+                      <th scope="row" class="player-cell">{{ result.player }}</th>
+                      <td class="numeric">{{ result.time }}</td>
+                      <td class="numeric">{{ result.started }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endfor %}
+      </section>
+    {% empty %}
+      <section class="leaderboard-card">
+        <p class="empty-state">Kladič zatím nemá žádný započítaný závod.</p>
+      </section>
+    {% endfor %}
+  </main>
+</body>
+</html>

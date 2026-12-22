@@ -1,0 +1,84 @@
+{% load static %}
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pořadí kládičů | Kláda</title>
+  <link rel="stylesheet" href="{% static 'klada/leaderboard.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="page-header">
+      <div class="brand-mark" aria-hidden="true">K</div>
+      <div>
+        <p class="eyebrow">Kláda · průběžné pořadí</p>
+        <h1>Pořadí kládičů</h1>
+        <p class="intro">Rozhoduje Index Kládiče. Čím nižší, tím lépe.</p>
+      </div>
+    </header>
+
+    <section class="leaderboard-card" aria-label="Pořadí kládičů podle Indexu Kládiče">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Pořadí</th>
+              <th scope="col">Kládič</th>
+              <th scope="col" class="numeric index-column">Index</th>
+              <th scope="col" class="numeric">Klády</th>
+              <th scope="col" class="numeric">Závody</th>
+              <th scope="col" class="numeric">Za diskvalifikaci</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in leaderboard %}
+              <tr{% if row.place == 1 %} class="leader-row"{% elif not row.place %} class="no-starts-row"{% endif %}>
+                <td class="place-cell">
+                  {% if row.place %}
+                    <span class="place-number">{{ row.place }}</span>
+                  {% else %}
+                    <span class="place-empty">—</span>
+                  {% endif %}
+                </td>
+                <th scope="row" class="player-cell">
+                  {% if row.player.nickname %}
+                    <span class="player-name">{{ row.player.nickname }}</span>
+                    {% if row.player.first_name or row.player.last_name %}
+                      <span class="player-detail">{{ row.player.first_name }} {{ row.player.last_name }}</span>
+                    {% else %}
+                      <span class="player-detail">{{ row.player.registration_number }}</span>
+                    {% endif %}
+                  {% else %}
+                    {% if row.player.first_name or row.player.last_name %}
+                      <span class="player-name">{{ row.player.first_name }} {{ row.player.last_name }}</span>
+                    {% else %}
+                      <span class="player-name">{{ row.player.registration_number }}</span>
+                    {% endif %}
+                  {% endif %}
+                </th>
+                <td class="numeric index-value">{{ row.index_display }}</td>
+                <td class="numeric">
+                  <a class="award-count-link" href="{% url 'player_awards' row.player.pk %}" aria-label="Zobrazit všechny klády hráče {{ row.player.nickname|default:row.player.last_name }}">{{ row.kladas }}</a>
+                </td>
+                <td class="numeric">
+                  <a class="award-count-link" href="{% url 'player_races' row.player.pk %}" aria-label="Zobrazit výsledky závodů započítaných do indexu hráče {{ row.player.nickname|default:row.player.last_name }}">{{ row.races }}</a>
+                </td>
+                <td class="numeric">{{ row.disqualified_kladas }}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="6" class="empty-state">Zatím tu nejsou žádní aktivní kládiči.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-note">
+        <p>Index = počet klád ÷ počet závodů s nastoupením v kategorii alespoň 3 kládičů. Při shodě rozhoduje nejprve vyšší počet takových závodů a potom nižší počet klád za diskvalifikaci.</p>
+        <p>Kládiči bez evidovaného závodu zatím nemají index ani pořadí.</p>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
