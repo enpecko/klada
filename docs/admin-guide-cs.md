@@ -20,6 +20,14 @@ Načtení z ORISu doplní identifikační údaje, samo ale kládiče neuloží. 
 zkontrolujte a uložte formulář. Pokud ORIS člověka nenajde nebo není dostupný,
 ověřte registrační číslo a zkuste načtení později.
 
+Po uložení kládiče můžete v jeho detailu zvolit **Načíst výsledky z ORISu**.
+Vyberte období a zařaďte úlohu do fronty. ORIS nejprve vrátí závody, na které
+byl kládič přihlášen; aplikace pak pro každý nalezený závod stáhne úplné
+výsledky, ale uloží pouze výsledek vybraného kládiče. Po načtení přepočítá klády
+v dotčených závodech podle výsledků uložených v aplikaci. Závody už musí být
+v aplikaci naimportované; pokud některý chybí, úloha to uvede mezi chybami a
+skončí s chybami.
+
 ## Úprava kládiče a ročního členství
 
 V seznamu **Kládiči** otevřete záznam, který chcete upravit. Jméno, příjmení,

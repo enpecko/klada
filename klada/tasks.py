@@ -9,7 +9,11 @@ from django.utils import timezone
 
 from .models import OrisSyncJob
 from .oris_jobs import ActiveOrisSyncJobError, enqueue_oris_sync_job
-from .services.oris_ingestion import ingestion_has_errors, run_oris_ingestion
+from .services.oris_ingestion import (
+    ingestion_has_errors,
+    run_oris_ingestion,
+    sync_player_oris_results,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -47,18 +51,32 @@ def execute_oris_sync_job(self, job_id):
         if job.status == OrisSyncJob.Status.QUEUED:
             job.status = OrisSyncJob.Status.RUNNING
             job.started_at = now
-        job.progress_message = "Připravuji načtení závodů z ORISu."
+        job.progress_message = (
+            f"Připravuji načtení výsledků pro {job.player}."
+            if job.player_id is not None
+            else "Připravuji načtení závodů z ORISu."
+        )
         job.save(update_fields=["status", "started_at", "progress_message"])
 
         def update_progress(message):
             OrisSyncJob.objects.filter(pk=job.pk).update(progress_message=message[:250])
 
         try:
-            totals = run_oris_ingestion(
-                job.date_from,
-                job.date_to,
-                progress=update_progress,
-            )
+            if job.player_id is not None:
+                totals = {
+                    "result_sync": sync_player_oris_results(
+                        job.player,
+                        job.date_from,
+                        job.date_to,
+                        progress=update_progress,
+                    )
+                }
+            else:
+                totals = run_oris_ingestion(
+                    job.date_from,
+                    job.date_to,
+                    progress=update_progress,
+                )
         except Exception as exc:
             job.status = OrisSyncJob.Status.FAILED
             job.finished_at = timezone.now()

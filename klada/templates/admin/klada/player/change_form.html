@@ -6,3 +6,10 @@
   window.kladaOrisLookupUrl = "{{ oris_lookup_url|escapejs }}";
 </script>
 {% endblock %}
+
+{% block object-tools-items %}
+  {% if original and player_sync_url %}
+    <li><a href="{{ player_sync_url }}">Načíst výsledky z ORISu</a></li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

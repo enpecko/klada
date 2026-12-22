@@ -179,9 +179,13 @@ def recalculate_event_awards(event):
     return {"awards_created": created, "awards_deleted": deleted}
 
 
-def sync_event_results(event):
+def sync_event_results(event, *, player=None, recalculate_awards=True):
     if is_excluded_event(event):
-        award_totals = recalculate_event_awards(event)
+        award_totals = (
+            recalculate_event_awards(event)
+            if recalculate_awards
+            else {"awards_created": 0, "awards_deleted": 0}
+        )
         return {
             "events_excluded": 1,
             "results_created": 0,
@@ -193,12 +197,19 @@ def sync_event_results(event):
         }
 
     raw_results = get_event_results(event.oris_id)
-    return _sync_event_result_snapshot(event, raw_results)
+    return _sync_event_result_snapshot(
+        event,
+        raw_results,
+        only_player=player,
+        recalculate_awards=recalculate_awards,
+    )
 
 
 @transaction.atomic
-def _sync_event_result_snapshot(event, raw_results):
-    """Import one complete result snapshot and recalculate awards atomically."""
+def _sync_event_result_snapshot(
+    event, raw_results, *, only_player=None, recalculate_awards=True
+):
+    """Import one complete event snapshot, optionally recalculating awards."""
     categories = {
         str(category.oris_class_id): category
         for category in event.categories.all()
@@ -224,6 +235,9 @@ def _sync_event_result_snapshot(event, raw_results):
         if player is None:
             ignored += 1
             continue
+        if only_player is not None and only_player.pk != player.pk:
+            ignored += 1
+            continue
 
         expected_results[(category.pk, player.pk)] = _map_result(raw_result)
 
@@ -232,9 +246,12 @@ def _sync_event_result_snapshot(event, raw_results):
     unchanged = 0
     deleted = 0
     categories = list(event.categories.all())
+    existing_result_query = Result.objects.filter(category__event=event)
+    if only_player is not None:
+        existing_result_query = existing_result_query.filter(player=only_player)
     existing_results = {
         (result.category_id, result.player_id): result
-        for result in Result.objects.filter(category__event=event)
+        for result in existing_result_query
     }
 
     for key, defaults in expected_results.items():
@@ -274,7 +291,11 @@ def _sync_event_result_snapshot(event, raw_results):
                     category=category, player_id__in=stale_player_ids
                 ).delete()[0]
 
-    award_totals = recalculate_event_awards(event)
+    award_totals = (
+        recalculate_event_awards(event)
+        if recalculate_awards
+        else {"awards_created": 0, "awards_deleted": 0}
+    )
     return {
         "events_excluded": 0,
         "results_created": created,

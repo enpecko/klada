@@ -1,10 +1,11 @@
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
 from django.urls import path, reverse
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 
-from .forms import OrisSyncRequestForm
+from .forms import OrisSyncRequestForm, PlayerOrisResultsRequestForm
 from .models import (
     Category,
     CompetitionEntry,
@@ -61,12 +62,69 @@ class PlayerAdmin(admin.ModelAdmin):
         urls = super().get_urls()
         custom_urls = [
             path(
+                "sync-results/<path:object_id>/",
+                self.admin_site.admin_view(self.sync_results_view),
+                name="klada_player_sync_results",
+            ),
+            path(
                 "oris-lookup/",
                 self.admin_site.admin_view(self.oris_lookup),
                 name="klada_player_oris_lookup",
             )
         ]
         return custom_urls + urls
+
+    def sync_results_view(self, request, object_id):
+        from django.http import Http404
+
+        player = self.get_object(request, object_id)
+        if player is None:
+            raise Http404
+        if not self.has_change_permission(request, player):
+            raise PermissionDenied
+
+        form = PlayerOrisResultsRequestForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            try:
+                job = enqueue_oris_sync_job(
+                    form.cleaned_data["date_from"],
+                    form.cleaned_data["date_to"],
+                    source=OrisSyncJob.Source.MANUAL,
+                    requested_by=request.user,
+                    player=player,
+                )
+            except ActiveOrisSyncJobError as exc:
+                messages.warning(
+                    request,
+                    f"Synchronizace {exc.job.pk} už je {exc.job.get_status_display().lower()}.",
+                )
+                return redirect("admin:klada_orissyncjob_changelist")
+            except OrisJobDispatchError:
+                messages.error(
+                    request,
+                    "Úlohu se nepodařilo zařadit do fronty. Podrobnosti jsou v přehledu synchronizací.",
+                )
+                return redirect("admin:klada_orissyncjob_changelist")
+
+            if job is not None:
+                messages.success(
+                    request,
+                    f"Načtení výsledků pro {player} bylo zařazeno do fronty.",
+                )
+            return redirect("admin:klada_orissyncjob_changelist")
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"Načíst výsledky z ORISu: {player}",
+            "form": form,
+            "player": player,
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(
+            request,
+            "admin/klada/player/run_sync.html",
+            context,
+        )
 
     def oris_lookup(self, request):
         from .views import lookup_player_in_oris
@@ -76,6 +134,10 @@ class PlayerAdmin(admin.ModelAdmin):
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         context = extra_context or {}
         context["oris_lookup_url"] = reverse("admin:klada_player_oris_lookup")
+        if object_id:
+            context["player_sync_url"] = reverse(
+                "admin:klada_player_sync_results", args=[object_id]
+            )
         return super().changeform_view(request, object_id, form_url, context)
 
     def save_related(self, request, form, formsets, change):
@@ -251,6 +313,7 @@ class OrisSyncJobAdmin(admin.ModelAdmin):
     list_display = (
         "status",
         "source",
+        "player",
         "date_from",
         "date_to",
         "created_at",
@@ -265,6 +328,7 @@ class OrisSyncJobAdmin(admin.ModelAdmin):
         "scheduled_for",
         "date_from",
         "date_to",
+        "player",
         "status",
         "requested_by",
         "celery_task_id",
@@ -276,7 +340,7 @@ class OrisSyncJobAdmin(admin.ModelAdmin):
         "finished_at",
     )
     fieldsets = (
-        (None, {"fields": ("status", "source", "date_from", "date_to")}),
+        (None, {"fields": ("status", "source", "player", "date_from", "date_to")}),
         (
             "Průběh",
             {

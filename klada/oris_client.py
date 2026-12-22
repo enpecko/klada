@@ -80,3 +80,24 @@ def get_event_results(oris_id: int):
     data = _request({"method": "getEventResults", "eventid": oris_id})
     return _collection_values(data)
 
+
+def get_user_event_entries(oris_id: int, date_from: date, date_to: date):
+    data = _request(
+        {
+            "method": "getUserEventEntries",
+            "userid": oris_id,
+            "datefrom": date_from.isoformat(),
+            "dateto": date_to.isoformat(),
+        }
+    )
+    if isinstance(data, dict):
+        entries = []
+        for key, item in data.items():
+            if not isinstance(item, dict):
+                raise OrisApiError("ORIS API vrátilo neočekávaný formát přihlášek osoby.")
+            entry = dict(item)
+            entry.setdefault("_oris_collection_key", key)
+            entries.append(entry)
+        return entries
+    return _collection_values(data)
+
