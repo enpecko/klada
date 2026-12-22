@@ -76,12 +76,12 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BEAT_SCHEDULE = {
-    "daily-oris-ingestion": {
-        "task": "klada.enqueue_daily_oris_sync",
-        "schedule": crontab(hour=2, minute=0),
+    "weekly-oris-ingestion": {
+        "task": "klada.enqueue_weekly_oris_sync",
+        "schedule": crontab(hour=2, minute=0, day_of_week="monday"),
     }
 }
-ORIS_AUTO_SYNC_PAST_DAYS = int(os.environ.get("ORIS_AUTO_SYNC_PAST_DAYS", "30"))
+ORIS_AUTO_SYNC_PAST_DAYS = int(os.environ.get("ORIS_AUTO_SYNC_PAST_DAYS", "10"))
 ORIS_AUTO_SYNC_FUTURE_DAYS = int(
-    os.environ.get("ORIS_AUTO_SYNC_FUTURE_DAYS", "30")
+    os.environ.get("ORIS_AUTO_SYNC_FUTURE_DAYS", "7")
 )

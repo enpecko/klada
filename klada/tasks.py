@@ -117,8 +117,8 @@ def execute_oris_sync_job(self, job_id):
         close_old_connections()
 
 
-@shared_task(name="klada.enqueue_daily_oris_sync")
-def enqueue_daily_oris_sync():
+@shared_task(name="klada.enqueue_weekly_oris_sync")
+def enqueue_weekly_oris_sync():
     today = timezone.localdate()
     date_from = today - timedelta(days=settings.ORIS_AUTO_SYNC_PAST_DAYS)
     date_to = today + timedelta(days=settings.ORIS_AUTO_SYNC_FUTURE_DAYS)
@@ -137,6 +137,6 @@ def enqueue_daily_oris_sync():
         )
         return None
     if job is None:
-        logger.info("Daily ORIS sync was already queued for %s", today)
+        logger.info("Weekly ORIS sync was already queued for %s", today)
         return None
     return job.pk

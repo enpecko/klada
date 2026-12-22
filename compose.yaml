@@ -8,8 +8,8 @@ services:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
       DATABASE_URL: postgres://klada:klada@db:5432/klada
       CELERY_BROKER_URL: redis://redis:6379/0
-      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-30}
-      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-30}
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
     ports:
       - "8000:8000"
     volumes:
@@ -29,8 +29,8 @@ services:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
       DATABASE_URL: postgres://klada:klada@db:5432/klada
       CELERY_BROKER_URL: redis://redis:6379/0
-      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-30}
-      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-30}
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
     volumes:
       - .:/app
     restart: unless-stopped
@@ -49,8 +49,8 @@ services:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
       DATABASE_URL: postgres://klada:klada@db:5432/klada
       CELERY_BROKER_URL: redis://redis:6379/0
-      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-30}
-      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-30}
+      ORIS_AUTO_SYNC_PAST_DAYS: ${ORIS_AUTO_SYNC_PAST_DAYS:-10}
+      ORIS_AUTO_SYNC_FUTURE_DAYS: ${ORIS_AUTO_SYNC_FUTURE_DAYS:-7}
     volumes:
       - .:/app
       - celery_beat_data:/var/lib/celery

@@ -26,13 +26,14 @@ pozadí a denní plán.
 
 ## Automatická a ruční synchronizace ORIS
 
-Každý den ve 2:00 (čas Europe/Prague) se automaticky načtou závody od 30 dní
-zpět do 30 dní dopředu. Výsledky budoucích závodů se nestahují. Rozsah lze změnit
+Každé pondělí ve 2:00 (čas Europe/Prague) se automaticky načtou závody od 10 dní
+zpět do 7 dní dopředu. Výsledky budoucích závodů se nestahují. Rozsah lze změnit
 proměnnými `ORIS_AUTO_SYNC_PAST_DAYS` a `ORIS_AUTO_SYNC_FUTURE_DAYS` v `.env`.
 
 Ruční synchronizaci spustíš v Django administraci v části **Synchronizace ORIS**.
 Zadej období a zařaď úlohu do fronty. Přehled ukazuje stav, průběh, souhrn změn
-a případné chyby. Současně může běžet jen jedna ORIS synchronizace.
+a případné chyby. Ruční rozsah není omezen automatickým 10denním / 7denním oknem.
+Současně může běžet jen jedna ORIS synchronizace.
 
 Po změně kódu nebo závislostí znovu sestav služby a aplikuj databázové migrace:
 
