@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Category, Event, KladaAward, Player, Result
+from .models import Category, CompetitionSettings, Event, KladaAward, Player, Result
 from .result_sync import category_has_klada_opportunity, is_excluded_event
 
 
@@ -36,6 +36,11 @@ def _format_elapsed_seconds(seconds):
 
 def _eligible_started_results(year=None):
     result_query = Result.objects.filter(player__is_active=True, started=True)
+    competition_settings = CompetitionSettings.objects.first()
+    if competition_settings:
+        result_query = result_query.filter(
+            category__event__event_date__year__gte=competition_settings.start_year
+        )
     if year is not None:
         result_query = result_query.filter(category__event__event_date__year=year)
     results = list(result_query.select_related("category__event"))

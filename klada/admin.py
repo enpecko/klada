@@ -5,7 +5,15 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 
 from .forms import OrisSyncRequestForm
-from .models import Category, Event, KladaAward, OrisSyncJob, Player, Result
+from .models import (
+    Category,
+    CompetitionSettings,
+    Event,
+    KladaAward,
+    OrisSyncJob,
+    Player,
+    Result,
+)
 from .oris_jobs import (
     ActiveOrisSyncJobError,
     OrisJobDispatchError,
@@ -177,6 +185,19 @@ class KladaAwardAdmin(admin.ModelAdmin):
     list_display = ("player", "category", "reason", "created_at")
     list_filter = ("reason", "category__event__event_date")
     search_fields = ("player__registration_number", "player__last_name", "category__name")
+
+
+@admin.register(CompetitionSettings)
+class CompetitionSettingsAdmin(admin.ModelAdmin):
+    list_display = ("start_year", "updated_at")
+    fields = ("start_year", "updated_at")
+    readonly_fields = ("updated_at",)
+
+    def has_add_permission(self, request):
+        return not CompetitionSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(OrisSyncJob)
