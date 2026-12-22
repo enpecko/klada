@@ -1,0 +1,48 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_related_objects %}
+  {{ block.super }}
+  {% if original %}
+    <div class="module">
+      <h2>Výsledky kladičů</h2>
+      {% for category_row in event_result_categories %}
+        <fieldset class="module aligned">
+          <h3>{{ category_row.category.name }}</h3>
+          {% if category_row.results %}
+            <div class="results-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pořadí</th>
+                    <th>Kladič</th>
+                    <th>Čas / stav</th>
+                    <th>Nastoupil</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for result in category_row.results %}
+                    <tr>
+                      <td>{{ result.place|default:"—" }}</td>
+                      <th>{{ result.player }}</th>
+                      <td>{{ result.time }}</td>
+                      <td>{{ result.started }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="help">V této kategorii zatím nejsou uložené výsledky kladičů.</p>
+          {% endif %}
+        </fieldset>
+      {% empty %}
+        <p class="help">Závod zatím nemá žádné kategorie.</p>
+      {% endfor %}
+    </div>
+    <style>
+      .results-table-wrap { overflow-x: auto; }
+      .results-table-wrap table { width: 100%; border-collapse: collapse; }
+      .results-table-wrap th, .results-table-wrap td { padding: 8px 10px; text-align: left; }
+    </style>
+  {% endif %}
+{% endblock %}
