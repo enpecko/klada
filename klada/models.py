@@ -1,6 +1,8 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class Player(models.Model):
@@ -143,6 +145,31 @@ class KladaAward(models.Model):
 
     def __str__(self):
         return f"{self.player} – {self.get_reason_display()} ({self.category})"
+
+
+class CompetitionSettings(models.Model):
+    start_year = models.PositiveSmallIntegerField(
+        "počáteční rok soutěže",
+        help_text=(
+            "Výsledky z dřívějších let se nezapočítají do pořadí ani statistik. "
+            "Změna roku nemění uložené výsledky ani klády."
+        ),
+    )
+    updated_at = models.DateTimeField("upraveno", auto_now=True)
+
+    class Meta:
+        verbose_name = "nastavení soutěže"
+        verbose_name_plural = "nastavení soutěže"
+
+    def clean(self):
+        super().clean()
+        if self.start_year and self.start_year > timezone.localdate().year:
+            raise ValidationError(
+                {"start_year": "Počáteční rok nesmí být v budoucnosti."}
+            )
+
+    def __str__(self):
+        return f"Soutěž od roku {self.start_year}"
 
 
 class OrisSyncJob(models.Model):
