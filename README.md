@@ -5,6 +5,8 @@ competition standings from race results in [ORIS](https://oris.ceskyorientak.cz/
 Only players entered in the application are tracked; the app does not import
 every ORIS participant.
 
+For step-by-step instructions for administrators, see the [Czech admin guide](docs/admin-guide-cs.md).
+
 ## Technology
 
 | Area | Technology |
