@@ -11,6 +11,7 @@ from klada.oris_client import (
     get_event_categories,
     get_event_discipline,
     get_event_list,
+    get_user_event_entries,
 )
 from klada.result_sync import (
     is_excluded_event,
@@ -338,6 +339,124 @@ def sync_oris_results(
                 totals["events_synced"] += 1
                 _emit(progress, f"Výsledky zpracovány: {event}")
 
+    return totals
+
+
+def _entry_event_id(entry):
+    for key in (
+        "EventID",
+        "eventid",
+        "eventId",
+        "event_id",
+        "CompID",
+        "compid",
+        "competitionID",
+        "CompetitionID",
+        "Comp",
+        "Event",
+        "Competition",
+    ):
+        value = entry.get(key)
+        if isinstance(value, dict):
+            value = value.get("ID") or value.get("id")
+        try:
+            event_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if event_id > 0:
+            return event_id
+    for key in (
+        "ID",
+        "_oris_collection_key",
+    ):
+        value = entry.get(key)
+        try:
+            event_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if event_id > 0:
+            return event_id
+    return None
+
+
+def sync_player_oris_results(player, date_from, date_to, *, progress=None):
+    """Sync results for events listed in ORIS entries for one player.
+
+    ORIS returns full event result sets, so each successful event snapshot is
+    reconciled normally. Klády are recalculated once per successfully processed
+    event after all result snapshots have been loaded.
+    """
+    _validate_date_range(date_from, date_to)
+    totals = _result_totals()
+    _emit(
+        progress,
+        f"Hledám přihlášky kladiče {player} v období "
+        f"{date_from.isoformat()} až {date_to.isoformat()}…",
+    )
+    entries = get_user_event_entries(player.oris_id, date_from, date_to)
+    event_ids = set()
+    for entry in entries:
+        event_id = _entry_event_id(entry)
+        if event_id is None:
+            totals["failed_events"] += 1
+            _add_error(totals, "Přihláška z ORISu neobsahuje platné ID závodu.")
+            continue
+        event_ids.add(event_id)
+
+    events = list(
+        Event.objects.filter(oris_id__in=event_ids).order_by("event_date", "oris_id")
+    )
+    events_by_id = {event.oris_id: event for event in events}
+    missing_event_ids = sorted(event_ids - events_by_id.keys())
+    totals["events_missing_locally"] = len(missing_event_ids)
+    totals["failed_events"] += totals["events_missing_locally"]
+    if totals["events_missing_locally"]:
+        _add_error(
+            totals,
+            f"{totals['events_missing_locally']} závodů z přihlášek není v aplikaci uložených; "
+            "nejprve naimportujte závody pro zvolené období. ORIS ID: "
+            + ", ".join(str(event_id) for event_id in missing_event_ids),
+        )
+
+    affected_events = []
+    for event_id in sorted(event_ids):
+        event = events_by_id.get(event_id)
+        if event is None:
+            continue
+        if event.event_date and not date_from <= event.event_date <= date_to:
+            continue
+        if event.event_date and event.event_date > timezone.localdate():
+            totals["events_future_skipped"] += 1
+            continue
+
+        totals["events_checked"] += 1
+        try:
+            event_totals = sync_event_results(
+                event,
+                player=player,
+                recalculate_awards=False,
+            )
+        except OrisApiError as exc:
+            totals["failed_events"] += 1
+            message = f"Závod {event_id} přeskočen: {exc}"
+            _add_error(totals, message)
+            _emit(progress, message)
+            continue
+
+        affected_events.append(event)
+        for key, value in event_totals.items():
+            totals[key] += value
+        if event_totals["events_excluded"]:
+            _emit(progress, f"Závod {event_id} je vyřazen z Klády.")
+        else:
+            totals["events_synced"] += 1
+            _emit(progress, f"Výsledky zpracovány: {event}")
+
+    _emit(progress, f"Přepočítávám klády v {len(affected_events)} závodech…")
+    for event in affected_events:
+        award_totals = recalculate_event_awards(event)
+        totals["awards_created"] += award_totals["awards_created"]
+        totals["awards_deleted"] += award_totals["awards_deleted"]
     return totals
 
 

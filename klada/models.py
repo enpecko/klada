@@ -224,6 +224,14 @@ class OrisSyncJob(models.Model):
     )
     date_from = models.DateField("od data")
     date_to = models.DateField("do data")
+    player = models.ForeignKey(
+        Player,
+        verbose_name="kládič",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="oris_sync_jobs",
+    )
     status = models.CharField(
         "stav", max_length=12, choices=Status.choices, default=Status.QUEUED
     )

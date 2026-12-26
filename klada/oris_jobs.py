@@ -38,6 +38,7 @@ def enqueue_oris_sync_job(
     source=OrisSyncJob.Source.MANUAL,
     requested_by=None,
     scheduled_for=None,
+    player=None,
 ):
     if date_from > date_to:
         raise ValueError("Začátek období musí být před koncem nebo stejný.")
@@ -50,6 +51,7 @@ def enqueue_oris_sync_job(
                 scheduled_for=scheduled_for,
                 date_from=date_from,
                 date_to=date_to,
+                player=player,
                 requested_by=requested_by,
             )
     except IntegrityError as exc:
